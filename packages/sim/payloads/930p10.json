@@ -1,0 +1,14 @@
+{
+  "route_id": "930P-10",
+  "device_id": "iot-930P",
+  "bus_id": "SP-930P-01",
+  "cadence_minutes": 10,
+  "loop": true,
+  "sequence": [
+    { "lon": -46.62750, "lat": -23.55056, "temp_c": 31.0, "rh_pct": 58, "speed_kmh": 18, "heading": 300 },
+    { "lon": -46.65350, "lat": -23.55670, "temp_c": 31.3, "rh_pct": 57, "speed_kmh": 22, "heading": 310 },
+    { "lon": -46.68828, "lat": -23.56963, "temp_c": 31.7, "rh_pct": 56, "speed_kmh": 25, "heading": 305 },
+    { "lon": -46.69468, "lat": -23.56701, "temp_c": 31.4, "rh_pct": 57, "speed_kmh": 20, "heading": 280 },
+    { "lon": -46.70193, "lat": -23.56658, "temp_c": 31.0, "rh_pct": 58, "speed_kmh": 15, "heading": 270 }
+  ]
+}

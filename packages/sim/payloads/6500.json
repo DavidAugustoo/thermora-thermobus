@@ -1,0 +1,14 @@
+{
+  "route_id": "6500-10",
+  "device_id": "iot-6500",
+  "bus_id": "SP-6500-01",
+  "cadence_minutes": 10,
+  "loop": true,
+  "sequence": [
+    { "lon": -46.72056, "lat": -23.65556, "temp_c": 30.5, "rh_pct": 60, "speed_kmh": 20, "heading": 15 },
+    { "lon": -46.69920, "lat": -23.64200, "temp_c": 30.8, "rh_pct": 59, "speed_kmh": 24, "heading": 5 },
+    { "lon": -46.67000, "lat": -23.58361, "temp_c": 31.2, "rh_pct": 57, "speed_kmh": 28, "heading": 0 },
+    { "lon": -46.67121, "lat": -23.57698, "temp_c": 31.5, "rh_pct": 55, "speed_kmh": 26, "heading": 350 },
+    { "lon": -46.63959, "lat": -23.54965, "temp_c": 31.1, "rh_pct": 56, "speed_kmh": 18, "heading": 340 }
+  ]
+}
