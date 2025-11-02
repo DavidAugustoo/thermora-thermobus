@@ -31,7 +31,8 @@ beforeAll(async () => {
     pool,
     enableCron: false,
     runMigrationsOnStart: true,
-    logger: false
+    logger: false,
+    telemetrySimulation: { enabled: false }
   });
   await server.listen({ port: 0, host: "127.0.0.1" });
   const address = server.server.address() as AddressInfo;
@@ -104,5 +105,35 @@ describe("API", () => {
 
     const { rows } = await pool.query("SELECT * FROM agg_nb_15m");
     expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it("runs telemetry simulator cycle when enabled", async () => {
+    const simServer = await createServer({
+      pool,
+      enableCron: false,
+      runMigrationsOnStart: false,
+      logger: false,
+      telemetrySimulation: {
+        enabled: true,
+        options: {
+          payloadFile: "930p10.json",
+          loop: false,
+          cadenceMinutes: 1
+        }
+      }
+    });
+
+    const simulator = simServer.telemetrySimulator;
+    expect(simulator).toBeDefined();
+    let shouldContinue = true;
+    let ticks = 0;
+    while (shouldContinue && ticks < 10) {
+      shouldContinue = await simulator!.runOnce();
+      ticks += 1;
+    }
+    await simServer.close();
+
+    const { rows } = await pool.query("SELECT COUNT(*)::int AS n FROM measurement");
+    expect(rows[0].n).toBeGreaterThan(0);
   });
 });

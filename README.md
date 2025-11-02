@@ -50,6 +50,24 @@ SIM_CADENCE_MINUTES=5 SIM_LOOP=false pnpm --filter @thermobus/sim start
 
 Payloads live under `packages/sim/payloads/` and define every reading (longitude, latitude, temperature, humidity, optional speed/heading). GeoJSON coordinates follow RFC 7946 `[lon, lat]` in WGS-84.
 
+### Built-in telemetry cron
+The API can replay a payload on its own. Enable it by exporting:
+
+```bash
+SIMULATOR_CRON_ENABLED=true \\
+SIMULATOR_PAYLOAD=930p10.json \\
+SIMULATOR_CADENCE_MINUTES=5 \\
+pnpm --filter @thermobus/api dev
+```
+
+Defaults:
+- `SIMULATOR_PAYLOAD` — payload to replay (default `930p10.json`)
+- `SIMULATOR_CADENCE_MINUTES` — minutes between readings (falls back to payload cadence)
+- `SIMULATOR_LOOP` — `true` keeps looping when the sequence ends
+- `SIMULATOR_PAYLOAD_DIR` — override base directory for payloads if needed
+
+Each tick writes directly into PostGIS before the aggregation cron refreshes `agg_nb_15m`.
+
 ## API Surface
 - `POST /ingest` — accepts an array of telemetry events, enriches missing `heat_index_c` / `dew_point_c`, bulk inserts into `measurement`
 - `GET /metrics/nb-15m` — reads the `agg_nb_15m` materialized view (filtered by `neighborhood_id`, `route_id`, `from`, `to`)
@@ -75,6 +93,11 @@ pnpm --filter @thermobus/api test
 - `SIM_CADENCE_MINUTES` (sim) — override payload cadence (default from file)
 - `SIM_LOOP` (sim) — set to `false` to stop after one sequence
 - `LOG_LEVEL` — shared logger level for API & simulator
+- `SIMULATOR_CRON_ENABLED` (api) — enable the built-in telemetry cron (default `false`)
+- `SIMULATOR_PAYLOAD` (api) — payload file to replay when the cron is enabled
+- `SIMULATOR_CADENCE_MINUTES` (api) — override cadence in minutes for the cron
+- `SIMULATOR_LOOP` (api) — set to `false` to run the cron once
+- `SIMULATOR_PAYLOAD_DIR` (api) — optional base path for payload files
 
 ## PostGIS Notes
 - Measurements store geometry using `ST_SetSRID(ST_MakePoint(lon, lat), 4326)`

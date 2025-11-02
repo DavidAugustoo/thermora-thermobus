@@ -32,5 +32,7 @@ COPY --from=builder /workspace/packages/db/package.json ./packages/db/package.js
 COPY --from=builder /workspace/packages/db/dist ./packages/db/dist
 COPY --from=builder /workspace/packages/db/node_modules ./packages/db/node_modules
 COPY --from=builder /workspace/packages/db/sql ./packages/db/sql
+COPY --from=builder /workspace/packages/sim/package.json ./packages/sim/package.json
+COPY --from=builder /workspace/packages/sim/payloads ./packages/sim/payloads
 
 CMD ["node", "apps/api/dist/index.js"]
