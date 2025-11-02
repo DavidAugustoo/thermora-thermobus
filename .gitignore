@@ -4,3 +4,4 @@ node_modules
 .pnpm-store
 coverage
 .DS_Store
+tsconfig.tsbuildinfo

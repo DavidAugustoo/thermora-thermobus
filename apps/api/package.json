@@ -1,0 +1,33 @@
+{
+  "name": "@thermobus/api",
+  "private": true,
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@fastify/ajv-compiler": "^4.0.0",
+    "@thermobus/common": "workspace:*",
+    "@thermobus/db": "workspace:*",
+    "ajv": "^8.12.0",
+    "ajv-formats": "^2.1.1",
+    "fastify": "^4.26.2",
+    "node-cron": "^3.0.3",
+    "pino": "^8.15.0"
+  },
+  "devDependencies": {
+    "@types/node-cron": "^3.0.9",
+    "@types/supertest": "^2.0.12",
+    "@types/pg": "^8.10.9",
+    "supertest": "^6.3.3",
+    "testcontainers": "^10.9.0",
+    "pg": "^8.11.5",
+    "tsx": "^4.7.1",
+    "vitest": "^1.5.2"
+  }
+}
