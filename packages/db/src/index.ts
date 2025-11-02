@@ -96,7 +96,16 @@ export async function insertMeasurements(pool: Pool, events: TelemetryEvent[]): 
 }
 
 export async function refreshAggNb15m(pool: Pool): Promise<void> {
-  await pool.query("REFRESH MATERIALIZED VIEW CONCURRENTLY agg_nb_15m");
+  try {
+    await pool.query("REFRESH MATERIALIZED VIEW CONCURRENTLY agg_nb_15m");
+  } catch (err) {
+    if (isInitialRefreshError(err)) {
+      // First refresh needs a non-concurrent run to populate the view.
+      await pool.query("REFRESH MATERIALIZED VIEW agg_nb_15m");
+      return;
+    }
+    throw err;
+  }
 }
 
 export interface MetricsFilter {
@@ -172,3 +181,14 @@ function normalizeFloat(value: number | string): number {
 }
 
 export type { Pool };
+
+function isInitialRefreshError(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+  const maybePgError = err as { code?: string; message?: string };
+  if (maybePgError.code !== "0A000") {
+    return false;
+  }
+  return maybePgError.message?.includes("CONCURRENTLY cannot be used") ?? false;
+}

@@ -1,3 +1,4 @@
+import "./env";
 import { createServer, startServer } from "./server";
 
 async function main() {

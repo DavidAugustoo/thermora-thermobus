@@ -2,12 +2,7 @@ import Fastify, { FastifyInstance, type FastifyServerOptions } from "fastify";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import cron, { type ScheduledTask } from "node-cron";
-import {
-  telemetryEventsSchema,
-  computeHeatIndexC,
-  computeDewPointC,
-  type TelemetryEvent
-} from "@thermobus/common";
+import { telemetryEventsSchema, type TelemetryEvent } from "@thermobus/common";
 import {
   createPool,
   insertMeasurements,
@@ -17,6 +12,14 @@ import {
   type MetricsFilter,
   type Pool
 } from "@thermobus/db";
+import { TelemetrySimulator, type TelemetrySimulationOptions } from "./simulator";
+import { enrichTelemetry } from "./telemetry";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    telemetrySimulator?: TelemetrySimulator;
+  }
+}
 
 const DEFAULT_PORT = Number(process.env.PORT ?? 3000);
 const DEFAULT_HOST = process.env.HOST ?? "0.0.0.0";
@@ -26,6 +29,10 @@ export interface ServerOptions {
   pool?: Pool;
   enableCron?: boolean;
   runMigrationsOnStart?: boolean;
+  telemetrySimulation?: {
+    enabled?: boolean;
+    options?: Partial<TelemetrySimulationOptions>;
+  };
 }
 
 export interface StartOptions {
@@ -38,7 +45,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Fastify
     logger: providedLogger,
     pool: providedPool,
     enableCron = true,
-    runMigrationsOnStart = true
+    runMigrationsOnStart = true,
+    telemetrySimulation
   } = options;
 
   const app = Fastify({ logger: providedLogger ?? true });
@@ -196,8 +204,45 @@ export async function createServer(options: ServerOptions = {}): Promise<Fastify
     });
   }
 
+  const simulationConfig = resolveSimulationConfig(telemetrySimulation);
+  let simulatorJob: ScheduledTask | undefined;
+  if (simulationConfig.enabled) {
+    try {
+      const simulator = await TelemetrySimulator.create(pool, app.log, {
+        payloadFile: simulationConfig.options.payloadFile,
+        cadenceMinutes: simulationConfig.options.cadenceMinutes,
+        loop: simulationConfig.options.loop
+      });
+      app.decorate("telemetrySimulator", simulator);
+      const expression = simulator.cronExpression;
+      simulatorJob = cron.schedule(expression, async () => {
+        const shouldContinue = await simulator.runOnce();
+        if (!shouldContinue) {
+          simulatorJob?.stop();
+        }
+      });
+      // Kick off immediately so we don't wait for the first cron tick.
+      await simulator.runOnce();
+      app.log.info(
+        {
+          ...simulator.metadata,
+          cron: expression
+        },
+        "Telemetry simulator cron enabled"
+      );
+    } catch (err) {
+      app.log.error({ err }, "Failed to initialise telemetry simulator");
+    }
+  } else {
+    app.log.info(
+      { hint: "Set SIMULATOR_CRON_ENABLED=true to enable" },
+      "Telemetry simulator disabled"
+    );
+  }
+
   app.addHook("onClose", async () => {
     refreshJob?.stop();
+    simulatorJob?.stop();
     if (shouldClosePool) {
       await pool.end();
     }
@@ -212,20 +257,53 @@ export async function startServer(server: FastifyInstance, options: StartOptions
   await server.listen({ port, host });
 }
 
-function enrichTelemetry(event: TelemetryEvent): TelemetryEvent {
-  const rh = typeof event.rh_pct === "number" ? event.rh_pct : undefined;
-  const heatIndex = event.heat_index_c ?? computeHeatIndexC(event.temp_c, rh);
-  const dewPoint = event.dew_point_c ?? computeDewPointC(event.temp_c, rh);
-  return {
-    ...event,
-    heat_index_c: heatIndex ?? event.heat_index_c,
-    dew_point_c: dewPoint ?? event.dew_point_c
-  };
-}
 function toIsoOrNull(value: string): string | null {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
   return date.toISOString();
+}
+
+function resolveSimulationConfig(
+  simulation?: ServerOptions["telemetrySimulation"]
+): { enabled: boolean; options: TelemetrySimulationOptions } {
+  const enabledEnv = parseBoolean(process.env.SIMULATOR_CRON_ENABLED);
+  const payloadEnv = process.env.SIMULATOR_PAYLOAD ?? "930p10.json";
+  const cadenceEnv = parseInteger(process.env.SIMULATOR_CADENCE_MINUTES);
+  const loopEnv = parseBoolean(process.env.SIMULATOR_LOOP);
+  const enabled = simulation?.enabled ?? enabledEnv ?? false;
+  return {
+    enabled,
+    options: {
+      payloadFile: simulation?.options?.payloadFile ?? payloadEnv,
+      cadenceMinutes: simulation?.options?.cadenceMinutes ?? cadenceEnv,
+      loop: simulation?.options?.loop ?? loopEnv
+    }
+  };
+}
+
+function parseInteger(value: string | undefined): number | undefined {
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+function parseBoolean(value: string | undefined): boolean | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) {
+    return undefined;
+  }
+  if (["true", "1", "yes", "y", "on"].includes(normalized)) {
+    return true;
+  }
+  if (["false", "0", "no", "n", "off"].includes(normalized)) {
+    return false;
+  }
+  return undefined;
 }
